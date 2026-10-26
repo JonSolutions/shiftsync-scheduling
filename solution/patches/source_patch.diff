@@ -1,0 +1,95 @@
+diff --git a/backend/server.js b/backend/server.js
+index 583a650..62c986a 100644
+--- a/backend/server.js
++++ b/backend/server.js
+@@ -31,9 +31,9 @@ app.get('/api/data', (req, res) => {
+     let totalHours = 0;
+     let totalPay = 0;
+     activeShifts.forEach((shift) => {
+-      if (shift.assignedTo === emp.id) {
++      if (shift.assignedTo === emp.id && !shift.dropped) {
+         totalHours += shift.hours;
+-        totalPay += Math.floor(shift.hours * shift.rate * 100) / 100;
++        totalPay += Math.round(shift.hours * shift.rate * 100) / 100;
+       }
+     });
+     return { ...emp, totalHours, totalPay: Math.round(totalPay * 100) / 100 };
+@@ -63,7 +63,7 @@ app.post('/api/shifts', (req, res) => {
+ });
+ 
+ app.delete('/api/shifts/:id', (req, res) => {
+-  const id = req.params.id;
++  const id = Number(req.params.id);
+   const shift = findShift(id);
+   if (!shift) {
+     return res.status(404).json({ error: `no shift with id ${id}` });
+@@ -90,7 +90,10 @@ app.post('/api/shifts/:id/claim', (req, res) => {
+     }
+   });
+ 
+-  if (currentHours + shift.hours >= 40) {
++  // A shift that brings the employee's weekly total up to exactly 40
++  // hours must succeed -- only a shift that would push them past 40
++  // hours should be rejected.
++  if (currentHours + shift.hours > 40) {
+     return res.status(400).json({ error: 'this would exceed the 40-hour weekly limit' });
+   }
+ 
+diff --git a/frontend/src/App.css b/frontend/src/App.css
+index f26e182..694b47c 100644
+--- a/frontend/src/App.css
++++ b/frontend/src/App.css
+@@ -53,6 +53,7 @@ body {
+ }
+ 
+ .shift-card {
++  position: relative;
+   padding: 15px;
+   border: 1px solid #cbd5e0;
+   border-radius: 6px;
+diff --git a/frontend/src/App.js b/frontend/src/App.js
+index d3afdd1..6188e5f 100644
+--- a/frontend/src/App.js
++++ b/frontend/src/App.js
+@@ -1,4 +1,4 @@
+-import React, { useCallback, useEffect, useState } from 'react';
++import React, { useCallback, useEffect, useRef, useState } from 'react';
+ import * as api from './api';
+ import './App.css';
+ 
+@@ -7,6 +7,7 @@ export default function App() {
+   const [form, setForm] = useState({ role: '', hours: '', rate: '' });
+   const [claimSelect, setClaimSelect] = useState({});
+   const [error, setError] = useState('');
++  const isPublishingRef = useRef(false);
+ 
+   const fetchData = useCallback(async () => {
+     setData(await api.getData());
+@@ -18,6 +19,8 @@ export default function App() {
+ 
+   async function handlePublishShift(e) {
+     e.preventDefault();
++    if (isPublishingRef.current) return;
++    isPublishingRef.current = true;
+     setError('');
+     try {
+       await api.publishShift(form.role, form.hours, form.rate);
+@@ -25,6 +28,8 @@ export default function App() {
+       await fetchData();
+     } catch (err) {
+       setError(err.message);
++    } finally {
++      isPublishingRef.current = false;
+     }
+   }
+ 
+@@ -45,6 +50,9 @@ export default function App() {
+     try {
+       await api.claimShift(id, empId);
+       setClaimSelect((prev) => ({ ...prev, [id]: '' }));
++      // Claiming changes both the Open Shifts and Assigned Shifts
++      // sections, so the whole dashboard is refreshed after it.
++      await fetchData();
+     } catch (err) {
+       setError(err.message);
+     }

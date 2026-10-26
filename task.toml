@@ -1,0 +1,41 @@
+schema_version = "1.1"
+
+[task]
+name = "shiftsync/scheduling-logic-defects"
+description = "ShiftSync is a shift scheduling app whose weekly-hour and payroll logic don't actually hold up. A shift that brings an employee's weekly total up to exactly 40 hours is rejected, because the comparison used should treat reaching the limit exactly as valid, not as exceeding it. A 4-hour shift at $19.99 an hour drops a penny because the cent conversion uses Math.floor instead of proper rounding, and floating-point representation can land just under the intended integer. A dropped shift keeps counting toward an employee's weekly hours and pay instead of being excluded once it's dropped, deleting a shift silently does nothing because the route compares a string ID against a numeric one, claiming a shift through the UI doesn't refresh the Open Shifts counter until the page is manually reloaded even though the claim succeeds on the backend, rapidly double-clicking \"Publish Shift\" creates the same shift twice, and every assigned shift's drop button stacks in the same corner of the page because its parent card is missing the positioning needed to contain it."
+authors = [{ name = "Morgan Ellis" }]
+keywords = ["react", "express", "scheduling", "full-stack", "boundary-condition", "floating-point", "layout", "race-condition"]
+
+[metadata]
+category = "bug-fix"
+task_family = "full-stack-defect-bundle"
+source_repo = "shiftsync"
+base_commit = "e5c75aa52292b2023f24847f9622009bde6abbe2"
+fail_to_pass_count = 7
+pass_to_pass_count = 2
+skipped_meta_files = []
+
+[verifier]
+timeout_sec = 600.0
+user = "root"
+
+[verifier.env]
+
+[agent]
+timeout_sec = 1800.0
+user = "root"
+
+[solution]
+
+[solution.env]
+
+[environment]
+build_timeout_sec = 1200.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+gpus = 0
+gpu_types = []
+allow_internet = true
+
+[environment.env]
